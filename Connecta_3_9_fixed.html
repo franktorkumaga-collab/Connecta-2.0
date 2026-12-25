@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Connecta 3.8 — Public Member Profiles</title>
+<title>Connecta 3.9 — Public Member Profiles</title>
+<link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#10101b;--panel:#1b1b30;--purple:#805cff;--muted:#b9b9c9;--line:#303047}
@@ -126,7 +127,7 @@ footer{color:#9287a8}
  <div class="searchbar">⌕ <input id="connectaSearch" placeholder="Find users by @username..." aria-label="Search users by username"></div>
  <div class="header-actions">
   <button id="bellBtn" class="bell hidden" onclick="showNotifications()" aria-label="Notifications">♧<span id="bellDot" class="dot"></span></button>
-  <button id="profileTop" class="profile-btn" onclick="showProfile()" aria-label="Profile">👤</button>
+  <button id="profileTop" class="profile-btn hidden" onclick="showProfile()" aria-label="Profile">👤</button>
   <button id="messagesTop" class="secondary hidden" onclick="showMessages()">Messages</button>
   <button id="loginTop" onclick="showAuth('login')">Log in</button><button id="signupTop" onclick="showAuth('signup')">Join Us</button>
   <button id="logoutTop" class="secondary hidden" onclick="logout()">Log out</button>
@@ -227,9 +228,10 @@ footer{color:#9287a8}
  import { getFirestore, doc, setDoc, getDoc, collection, query, where, getDocs, addDoc, onSnapshot, orderBy, serverTimestamp, updateDoc, deleteDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 const $=id=>document.getElementById(id);
 let currentUser=null; // Firebase Auth is the source of truth; don't trust stale local sign-in state
-let users=JSON.parse(localStorage.getItem('connecta_users')||'[]');
-let posts=JSON.parse(localStorage.getItem('connecta_posts')||'[]');
-let notices=JSON.parse(localStorage.getItem('connecta_notices')||'[]');
+function readStoredArray(key){try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value:[];}catch{return[];}}
+let users=readStoredArray('connecta_users');
+let posts=readStoredArray('connecta_posts');
+let notices=readStoredArray('connecta_notices');
 let authMode='signup';
 function save(){localStorage.setItem('connecta_users',JSON.stringify(users));localStorage.setItem('connecta_posts',JSON.stringify(posts));localStorage.setItem('connecta_notices',JSON.stringify(notices));}
 function showAuth(mode){authMode=mode;$('auth').classList.remove('hidden');$('welcome').classList.add('hidden');$('app').classList.add('hidden');$('authTitle').textContent=mode==='signup'?'Create your Connecta account':'Log in to Connecta';$('authSubmit').textContent=mode==='signup'?'Create account':'Log in';$('name').classList.toggle('hidden',mode==='login');$('name').required=mode==='signup';$('username').classList.toggle('hidden',mode==='login');$('username').required=mode==='signup';$('switchText').innerHTML=mode==='signup'?'Already registered? <a href="#" onclick="showAuth(\'login\');return false" style="color:#bcaeff">Log in</a>':'New to Connecta? <a href="#" onclick="showAuth(\'signup\');return false" style="color:#bcaeff">Create account</a>';$('authMessage').textContent='';}
@@ -287,7 +289,7 @@ window.createCommunity=async function(){const name=$('communityName').value.trim
 window.joinCommunity=async function(id){if(!auth.currentUser)return;try{await updateDoc(doc(db,'communities',id),{memberUids:arrayUnion(auth.currentUser.uid)});$('communityStatus').textContent='You joined the community.';await loadCommunities();}catch(err){$('communityStatus').textContent='Could not join: '+err.message;}}
 window.openCommunity=async function(id){try{const snap=await getDoc(doc(db,'communities',id));if(!snap.exists())return;const c=snap.data();activeCommunity={id,...c};$('communityRoom').classList.remove('hidden');$('communityRoomTitle').textContent=c.name||'Community';$('communityRoomAbout').textContent=c.about||'Connecta community';$('communityPosts').innerHTML='<p class="small">Loading posts…</p>';if(communityPostsUnsubscribe)communityPostsUnsubscribe();communityPostsUnsubscribe=onSnapshot(query(collection(db,'communities',id,'posts'),orderBy('createdAt','desc')),ps=>{$('communityPosts').innerHTML=ps.size?ps.docs.map(d=>{const x=d.data();return `<div class="notice"><strong>${escapeHtml(x.authorName||'Member')}</strong><p>${escapeHtml(x.text||'')}</p><span class="small">${escapeHtml(x.createdAt?.toDate?.().toLocaleString?.()||'')}</span></div>`;}).join(''):'<p class="small">No posts here yet. Be the first to share!</p>';},err=>$('communityPosts').innerHTML='<p class="small">Post loading error: '+escapeHtml(err.message)+'</p>');}catch(err){$('communityPostStatus').textContent='Could not open community: '+err.message;}}
 window.publishCommunityPost=async function(){const text=$('communityPostText').value.trim();if(!activeCommunity||!auth.currentUser){$('communityPostStatus').textContent='Open a community and log in first.';return;}if(!text){$('communityPostStatus').textContent='Write a post first.';return;}try{await addDoc(collection(db,'communities',activeCommunity.id,'posts'),{text,uid:auth.currentUser.uid,authorName:auth.currentUser.displayName||'Member',createdAt:serverTimestamp()});$('communityPostText').value='';$('communityPostStatus').textContent='Published in community.';}catch(err){$('communityPostStatus').textContent='Could not publish: '+err.message;}};
-function renderFeed(){$('feed').innerHTML=posts.map(p=>`<div class="panel"><div class="userline"><strong>${escapeHtml(p.name)}</strong><span class="badge">COMMUNITY POST</span></div><p>${escapeHtml(p.text||'')}</p>${p.imageURL?`<img src="${escapeHtml(p.imageURL)}" alt="Post image" loading="lazy" style="display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0;background:#10101c">`:''}<div class="feed-actions"><button class="secondary" onclick="likePost('${p.id}')">♥ ${p.likes.length} Like</button></div><div style="margin-top:14px">${p.comments.map(c=>`<p style="padding:7px 0"><strong>${escapeHtml(c.name)}:</strong> ${escapeHtml(c.text)}</p>`).join('')}</div><input id="comment-${p.id}" placeholder="Write a comment"><button onclick="commentPost('${p.id}')">Comment</button></div>`).join('')||'<div class="panel"><p>No posts yet. Be the first to share something!</p></div>'}
+function renderFeed(){$('feed').innerHTML=posts.map(p=>`<div class="panel"><div class="userline"><strong>${escapeHtml(p.name)}</strong><span class="badge">COMMUNITY POST</span></div><p>${escapeHtml(p.text||'')}</p>${p.imageURL?`<img src="${escapeHtml(p.imageURL)}" alt="Post image" loading="lazy" style="display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0;background:#10101c">`:''}<div class="feed-actions"><button class="secondary" onclick="likePost('${p.id}')">♥ ${(p.likes||[]).length} Like</button></div><div style="margin-top:14px">${(p.comments||[]).map(c=>`<p style="padding:7px 0"><strong>${escapeHtml(c.name)}:</strong> ${escapeHtml(c.text)}</p>`).join('')}</div><input id="comment-${p.id}" placeholder="Write a comment"><button onclick="commentPost('${p.id}')">Comment</button></div>`).join('')||'<div class="panel"><p>No posts yet. Be the first to share something!</p></div>'}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden',signed);$('auth').classList.add('hidden');$('app').classList.toggle('hidden',!signed);$('loginTop').classList.toggle('hidden',signed);$('signupTop').classList.toggle('hidden',signed);$('logoutTop').classList.toggle('hidden',!signed);$('bellBtn').classList.toggle('hidden',!signed);$('messagesTop').classList.toggle('hidden',!signed);if(signed){if($('hello'))$('hello').textContent='Welcome, '+currentUser.name+'!';renderFeed();renderNotices();updateBell();$('profileTop').classList.remove('hidden');}}
 
@@ -405,7 +407,7 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
  window.startChat=startChat;
  function listenChats(){if(!auth.currentUser)return;if(listUnsubscribe)listUnsubscribe();
   const q=query(collection(db,'chats'),where('members','array-contains',auth.currentUser.uid));
-  listUnsubscribe=onSnapshot(q,snap=>{el('chatList').innerHTML='';snap.forEach(d=>{const c=d.data(),other=(c.memberNames||[])[(c.members||[]).findIndex(x=>x!==auth.currentUser.uid)]||'Connecta member',b=document.createElement('button');b.className='secondary';b.style.cssText='display:block;width:100%;margin:6px 0;text-align:left';b.textContent='Chat with '+other;b.onclick=()=>openChat(d.id,other);el('chatList').appendChild(b);});if(!snap.size)el('chatList').innerHTML='<p class="small">No conversations yet. Start one using a member username above.</p>';},err=>el('messageStatus').textContent='Chat list error: '+err.message);
+  listUnsubscribe=onSnapshot(q,snap=>{el('chatList').innerHTML='';snap.forEach(d=>{const c=d.data(),members=c.members||[],myIndex=members.indexOf(auth.currentUser.uid),otherIndex=myIndex===0?1:0,other=(c.memberNames||[])[otherIndex]||'Connecta member',b=document.createElement('button');b.className='secondary';b.style.cssText='display:block;width:100%;margin:6px 0;text-align:left';b.textContent='Chat with '+other;b.onclick=()=>openChat(d.id,other);el('chatList').appendChild(b);});if(!snap.size)el('chatList').innerHTML='<p class="small">No conversations yet. Start one using a member username above.</p>';},err=>el('messageStatus').textContent='Chat list error: '+err.message);
  }
  function openChat(id,name){activeChat=id;el('chatArea').classList.remove('hidden');el('chatTitle').textContent='Chat with '+name;el('chatMessages').innerHTML='<p class="small">Loading messages…</p>';if(chatUnsubscribe)chatUnsubscribe();
   const q=query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc'));
@@ -464,7 +466,7 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
   const input=el('comment-'+id),text=input.value.trim(),p=posts.find(x=>x.id===id);if(!text||!p||!auth.currentUser)return;
   const comment={uid:auth.currentUser.uid,name:auth.currentUser.displayName||'Member',text,createdAt:Date.now()};
   try{
-   await updateDoc(doc(db,'posts',id),{comments:[...(p.comments||[]),comment]});input.value='';
+   await updateDoc(doc(db,'posts',id),{comments:arrayUnion(comment)});input.value='';
    if(p.uid!==auth.currentUser.uid)await addDoc(collection(db,'notifications'),{recipientUid:p.uid,actorUid:auth.currentUser.uid,postId:id,type:'comment',text:comment.name+' commented on your post.',read:false,createdAt:serverTimestamp()});
   }catch(err){el('authMessage').textContent='Could not add comment: '+err.message;}
  };
