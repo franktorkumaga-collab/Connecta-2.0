@@ -1,0 +1,17 @@
+{
+  "name": "connecta-functions",
+  "private": true,
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "check": "node --check index.js && node --check payment-utils.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1",
+    "stripe": "^23.4.0"
+  }
+}
