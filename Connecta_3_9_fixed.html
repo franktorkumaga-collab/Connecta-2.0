@@ -221,6 +221,160 @@ footer{color:#9287a8}
 </main>
 <nav class="bottom-nav"><button class="navitem active" onclick="goHome()"><span>⌂</span>Home</button><button class="navitem" onclick="showProfile()"><span>♙</span>Profile</button><button class="navitem" onclick="showCommunities()"><span>☷</span>Community</button><button class="navitem" onclick="showMessages()"><span>✉</span>Messages</button></nav>
 <footer>Connecta — Connect Beyond Limits</footer>
+<script>
+(() => {
+  window.connectaFallbackReady = true;
+  const $ = id => document.getElementById(id);
+  const escapeText = value => String(value).replace(/[&<>"']/g, char => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[char]);
+  let localUser = null;
+  let fallbackPosts = [];
+
+  try {
+    localUser = JSON.parse(localStorage.getItem('connecta_demo_user') || 'null');
+    fallbackPosts = JSON.parse(localStorage.getItem('connecta_demo_posts') || '[]');
+  } catch (_) {}
+
+  function renderFallback() {
+    const signedIn = !!localUser;
+    $('welcome').classList.toggle('hidden', signedIn);
+    $('auth').classList.toggle('hidden', true);
+    $('app').classList.toggle('hidden', !signedIn);
+    $('loginTop').classList.toggle('hidden', signedIn);
+    $('signupTop').classList.toggle('hidden', signedIn);
+    $('logoutTop').classList.toggle('hidden', !signedIn);
+    $('bellBtn').classList.toggle('hidden', !signedIn);
+    $('messagesTop').classList.toggle('hidden', !signedIn);
+    $('profileTop').classList.toggle('hidden', !signedIn);
+    if (signedIn) {
+      $('syncStatus').textContent = 'Your local Connecta feed is ready.';
+      renderFallbackFeed();
+    }
+  }
+
+  function renderFallbackFeed() {
+    const feed = $('feed');
+    if (!feed) return;
+    feed.innerHTML = fallbackPosts.length ? fallbackPosts.map(post => `
+      <div class="panel">
+        <div class="userline"><strong>${escapeText(post.name)}</strong><span class="badge">COMMUNITY POST</span></div>
+        <p>${escapeText(post.text)}</p>
+        <div class="feed-actions"><button class="secondary" type="button" data-local-like="${escapeText(post.id)}">♥ ${post.likes || 0} Like</button></div>
+      </div>`).join('') : '<div class="panel"><p>No posts yet. Be the first to share something!</p></div>';
+  }
+
+  window.showAuth = function(mode) {
+    if (window.connectaFirebaseReady) return;
+    window.connectaAuthMode = mode;
+    $('welcome').classList.add('hidden');
+    $('app').classList.add('hidden');
+    $('auth').classList.remove('hidden');
+    $('authTitle').textContent = mode === 'signup' ? 'Create your Connecta account' : 'Log in to Connecta';
+    $('authSubmit').textContent = mode === 'signup' ? 'Create account' : 'Log in';
+    $('name').classList.toggle('hidden', mode === 'login');
+    $('name').required = mode === 'signup';
+    $('username').classList.toggle('hidden', mode === 'login');
+    $('username').required = mode === 'signup';
+    $('authMessage').textContent = '';
+  };
+
+  window.goHome = function() {
+    if (!window.connectaFirebaseReady) {
+      $('welcome').classList.toggle('hidden', !!localUser);
+      $('auth').classList.add('hidden');
+      $('app').classList.toggle('hidden', !localUser);
+    }
+  };
+
+  window.logout = function() {
+    if (window.connectaFirebaseReady) return;
+    localUser = null;
+    localStorage.removeItem('connecta_demo_user');
+    renderFallback();
+  };
+
+  window.showProfile = function() {
+    if (window.connectaFirebaseReady || !localUser) {
+      if (!localUser) window.showAuth('login');
+      return;
+    }
+    $('profilePanel').classList.remove('hidden');
+    $('profileDetails').innerHTML = `
+      <div class="notice">
+        <div class="userline">
+          <div><strong>${escapeText(localUser.name)}</strong><p>@${escapeText(localUser.username)}</p></div>
+          <span class="small">0 followers · 0 following</span>
+        </div>
+        <p>This is your local Connecta demo profile.</p>
+      </div>`;
+  };
+
+  window.createPost = function() {
+    if (window.connectaFirebaseReady) return;
+    if (!localUser) {
+      $('postStatus').textContent = 'Please log in to Connecta before publishing a post.';
+      return;
+    }
+    const text = $('postText').value.trim();
+    if (!text) {
+      $('postStatus').textContent = 'Write something before publishing.';
+      return;
+    }
+    fallbackPosts.unshift({id: String(Date.now()), name: localUser.name, text, likes: 0});
+    localStorage.setItem('connecta_demo_posts', JSON.stringify(fallbackPosts));
+    $('postText').value = '';
+    $('postStatus').textContent = 'Published to your local Connecta feed.';
+    renderFallbackFeed();
+  };
+
+  window.showMessages = function() {
+    if (window.connectaFirebaseReady) return;
+    if (!localUser) { window.showAuth('login'); return; }
+    $('messagesPanel').classList.remove('hidden');
+  };
+
+  window.showNotifications = function() {
+    if (window.connectaFirebaseReady) return;
+    if (!localUser) { window.showAuth('login'); return; }
+    $('notifications').classList.remove('hidden');
+  };
+
+  $('authForm').addEventListener('submit', event => {
+    if (window.connectaFirebaseReady) return;
+    event.preventDefault();
+    const mode = window.connectaAuthMode || 'signup';
+    const name = $('name').value.trim();
+    const username = $('username').value.trim().replace(/^@/, '').toLowerCase();
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    if (mode === 'signup' && (!name || !/^[a-z0-9_]{3,20}$/.test(username))) {
+      $('authMessage').textContent = 'Enter your name and a username of 3–20 letters, numbers or underscores.';
+      return;
+    }
+    if (!email || password.length < 6) {
+      $('authMessage').textContent = 'Enter a valid email and a password of at least 6 characters.';
+      return;
+    }
+    localUser = {name: name || email.split('@')[0], username: username || email.split('@')[0], email};
+    localStorage.setItem('connecta_demo_user', JSON.stringify(localUser));
+    renderFallback();
+  });
+
+  $('feed').addEventListener('click', event => {
+    if (window.connectaFirebaseReady) return;
+    const button = event.target.closest('[data-local-like]');
+    if (!button) return;
+    const post = fallbackPosts.find(item => item.id === button.dataset.localLike);
+    if (!post) return;
+    post.likes = (post.likes || 0) + 1;
+    localStorage.setItem('connecta_demo_posts', JSON.stringify(fallbackPosts));
+    renderFallbackFeed();
+  });
+
+  renderFallback();
+})();
+</script>
 <script type="module">
  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
  import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
@@ -295,6 +449,7 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
 
  const firebaseConfig={apiKey:"AIzaSyB-app0ltxcqFt3y0Rgq5_O_bPPh1FWac8",authDomain:"connecta-e002a.firebaseapp.com",projectId:"connecta-e002a",storageBucket:"connecta-e002a.firebasestorage.app",messagingSenderId:"8680959115",appId:"1:8680959115:web:cf61eb97b8dfcfcb62f88e",measurementId:"G-NNHL1WLN60"};
  const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), storage=getStorage(app);
+ window.connectaFirebaseReady=true;
  window.connectaFirebaseApp=app;
  let activeChat=null, chatUnsubscribe=null, listUnsubscribe=null;
  const el=id=>document.getElementById(id);
