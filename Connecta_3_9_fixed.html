@@ -60,6 +60,7 @@ input:focus,textarea:focus{border-color:#9a79ff;box-shadow:0 0 0 3px #8b5cf626}i
 #chatMessages{background:#0d0c16!important;border:1px solid #302b42}#chatMessages>div{background:#211d32!important;border:1px solid #38304f}
 footer{padding:30px 18px;color:#77728c}
 a{color:#c5adff}
+select{padding:12px;background:#0d0915;color:#fff;border:1px solid #3d2b53;border-radius:12px;font:inherit}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){header{padding:12px 14px;gap:10px}.logo{font-size:20px}.header-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end}button{padding:10px 12px;font-size:13px}main{margin:20px auto;padding:0 12px}.panel{border-radius:18px;padding:18px}.userline{align-items:flex-start}.badge{font-size:9px;padding:5px 7px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -159,7 +160,7 @@ footer{color:#9287a8}
 
 <section id="app" class="hidden dashboard">
  <aside class="left-sidebar">
-  <button class="side-link active" onclick="goHome()">⌂ <span>Home</span></button><button class="side-link" onclick="showExplore()">◉ <span>Explore</span></button><button class="side-link" onclick="showCommunities()">♧ <span>Communities</span></button><button class="side-link" onclick="showMessages()">☷ <span>Messages</span></button><button class="side-link" onclick="showNotifications()">♧ <span>Notifications</span></button><button class="side-link create-side" onclick="document.getElementById('postText').focus()">▣ <span>Create Post</span></button><hr><button class="side-link" onclick="showProfile()">♙ <span>Profile</span></button><button class="side-link" onclick="showProfile()">⚙ <span>Settings</span></button><button class="side-link" onclick="showNotifications()">? <span>Help & Support</span></button><button class="side-link" onclick="logout()">⇥ <span>Log Out</span></button>
+  <button class="side-link active" onclick="goHome()">⌂ <span>Home</span></button><button class="side-link" onclick="showExplore()">◉ <span>Explore</span></button><button class="side-link" onclick="showCommunities()">♧ <span>Communities</span></button><button class="side-link" onclick="showMessages()">☷ <span>Messages</span></button><button class="side-link" onclick="showNotifications()">♧ <span>Notifications</span></button><button class="side-link create-side" onclick="document.getElementById('postText').focus()">▣ <span>Create Post</span></button><hr><button class="side-link" onclick="showProfile()">♙ <span>Profile</span></button><button class="side-link" onclick="showCreatorSetup()">$ <span>Creator Payouts</span></button><button class="side-link" onclick="showProfile()">⚙ <span>Settings</span></button><button class="side-link" onclick="showNotifications()">? <span>Help & Support</span></button><button class="side-link" onclick="logout()">⇥ <span>Log Out</span></button>
   <div class="community-promo"><div style="font-size:30px">♛</div><strong>Join Communities,<br>Earn Points &<br>Grow Together!</strong><button onclick="showCommunities()">Explore Now →</button></div>
  </aside>
  <div class="dashboard-center" id="dashboardCenter">
@@ -181,6 +182,13 @@ footer{color:#9287a8}
   <p id="memberSearchStatus" class="small" role="status" aria-live="polite"></p>
   <div id="userSearchResults"><p class="small">Search a username to discover Connecta members.</p></div>
  </div>
+ <div id="creatorSetupPanel" class="panel hidden">
+  <div class="userline"><h2>Creator payouts</h2><button class="secondary" onclick="closeCreatorSetup()">Close</button></div>
+  <p>Connect a Stripe Express account to receive tips and sell paid posts. Connecta keeps a 15% platform fee; Stripe processing fees are separate.</p>
+  <p class="small">Available currencies: USD, EUR, and GBP. Paid post text is encrypted and only shown after a verified purchase.</p>
+  <button onclick="startCreatorOnboarding()">Set up or manage payouts</button>
+  <p id="creatorSetupStatus" class="small" role="status" aria-live="polite"></p>
+ </div>
  <div id="messagesPanel" class="panel hidden">
   <div class="userline"><h2>Private Messages</h2><button class="secondary" onclick="closeMessages()">Close</button></div>
   <p>Start a chat by entering another member's username.</p>
@@ -192,7 +200,10 @@ footer{color:#9287a8}
    <h2 id="chatTitle">Conversation</h2>
    <div id="chatMessages" style="max-height:320px;overflow-y:auto;padding:10px;background:#111120;border-radius:10px"></div>
    <textarea id="messageText" placeholder="Write a private message..."></textarea>
-   <button onclick="sendMessage()">Send Message</button>
+   <label class="small" for="messageMedia" style="display:block;margin:10px 0 6px">Attach a photo or video (photos up to 5 MB, videos up to 25 MB)</label>
+   <input id="messageMedia" type="file" accept="image/*,video/*" style="width:100%;margin-bottom:8px">
+   <p id="messageMediaStatus" class="small" role="status" aria-live="polite"></p>
+   <button id="sendChatMessage" onclick="sendMessage()">Send Message</button>
   </div>
  </div>
  <div id="notifications" class="panel hidden">
@@ -201,13 +212,28 @@ footer{color:#9287a8}
  </div>
  <div class="panel composer">
   <h2>Create a post</h2>
-  <textarea id="postText" placeholder="What’s on your mind?"></textarea>
+  <textarea id="postText" placeholder="Share a status or idea with your community…"></textarea>
   <label class="small" for="postImage" style="display:block;margin:10px 0 6px">📷 Add a photo (optional)</label>
   <input id="postImage" type="file" accept="image/*" style="width:100%;margin-bottom:10px">
   <p id="postImageStatus" class="small"></p>
+  <details style="margin:12px 0">
+   <summary class="small" style="cursor:pointer">Add paid text for your followers</summary>
+   <p class="small">Your teaser and photo stay public. Paid text is encrypted and unlocked after checkout.</p>
+   <textarea id="premiumPostText" maxlength="5000" placeholder="Write the paid part of your post…"></textarea>
+   <div class="formrow"><input id="premiumPostPrice" type="number" min="1" max="1000000" step="0.01" placeholder="Price (minimum 1.00)"><select id="premiumPostCurrency" aria-label="Paid post currency"><option value="usd">USD</option><option value="eur">EUR</option><option value="gbp">GBP</option></select></div>
+  </details>
   <div class="composer-action"><button onclick="createPost()">Publish post <span>→</span></button></div>
    <p id="postStatus" class="small" role="status" aria-live="polite"></p>
  </div>
+ <p id="paymentsStatus" class="small" role="status" aria-live="polite"></p>
+ <section id="tipPanel" class="panel hidden">
+  <div class="userline"><h2 id="tipTitle">Send a tip</h2><button class="secondary" onclick="closeTipPanel()">Close</button></div>
+  <p>Connecta takes a 15% platform fee; Stripe processing fees are separate.</p>
+  <label class="small" for="tipAmount">Tip amount</label>
+  <div class="formrow"><input id="tipAmount" type="number" min="1" max="1000000" step="0.01" placeholder="Amount (minimum 1.00)"><select id="tipCurrency" aria-label="Tip currency"><option value="usd">USD</option><option value="eur">EUR</option><option value="gbp">GBP</option></select></div>
+  <button onclick="sendCreatorTip()">Continue to secure checkout</button>
+  <p id="tipStatus" class="small" role="status" aria-live="polite"></p>
+ </section>
  <div class="feed-heading"><h2>Your feed</h2><span>Latest first</span></div>
  <p id="syncStatus" class="small" role="status" aria-live="polite">Connecting to Connecta cloud feed…</p>
  <div id="feed"></div>
@@ -219,13 +245,168 @@ footer{color:#9287a8}
  </aside>
 </section>
 </main>
-<nav class="bottom-nav"><button class="navitem active" onclick="goHome()"><span>⌂</span>Home</button><button class="navitem" onclick="showProfile()"><span>♙</span>Profile</button><button class="navitem" onclick="showCommunities()"><span>☷</span>Community</button><button class="navitem" onclick="showMessages()"><span>✉</span>Messages</button></nav>
+<nav class="bottom-nav"><button class="navitem active" onclick="goHome()"><span>⌂</span>Home</button><button class="navitem" onclick="showProfile()"><span>♙</span>Profile</button><button class="navitem" onclick="showCommunities()"><span>☷</span>Community</button><button class="navitem" onclick="showMessages()"><span>✉</span>Messages</button><button class="navitem" onclick="showCreatorSetup()"><span>$</span>Earn</button></nav>
 <footer>Connecta — Connect Beyond Limits</footer>
+<script>
+(() => {
+  window.connectaFallbackReady = true;
+  const $ = id => document.getElementById(id);
+  const escapeText = value => String(value).replace(/[&<>"']/g, char => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[char]);
+  let localUser = null;
+  let fallbackPosts = [];
+
+  try {
+    localUser = JSON.parse(localStorage.getItem('connecta_demo_user') || 'null');
+    fallbackPosts = JSON.parse(localStorage.getItem('connecta_demo_posts') || '[]');
+  } catch (_) {}
+
+  function renderFallback() {
+    const signedIn = !!localUser;
+    $('welcome').classList.toggle('hidden', signedIn);
+    $('auth').classList.toggle('hidden', true);
+    $('app').classList.toggle('hidden', !signedIn);
+    $('loginTop').classList.toggle('hidden', signedIn);
+    $('signupTop').classList.toggle('hidden', signedIn);
+    $('logoutTop').classList.toggle('hidden', !signedIn);
+    $('bellBtn').classList.toggle('hidden', !signedIn);
+    $('messagesTop').classList.toggle('hidden', !signedIn);
+    $('profileTop').classList.toggle('hidden', !signedIn);
+    if (signedIn) {
+      $('syncStatus').textContent = 'Your local Connecta feed is ready.';
+      renderFallbackFeed();
+    }
+  }
+
+  function renderFallbackFeed() {
+    const feed = $('feed');
+    if (!feed) return;
+    feed.innerHTML = fallbackPosts.length ? fallbackPosts.map(post => `
+      <div class="panel">
+        <div class="userline"><strong>${escapeText(post.name)}</strong><span class="badge">COMMUNITY POST</span></div>
+        <p>${escapeText(post.text)}</p>
+        <div class="feed-actions"><button class="secondary" type="button" data-local-like="${escapeText(post.id)}">♥ ${post.likes || 0} Like</button></div>
+      </div>`).join('') : '<div class="panel"><p>No posts yet. Be the first to share something!</p></div>';
+  }
+
+  window.showAuth = function(mode) {
+    if (window.connectaFirebaseReady) return;
+    window.connectaAuthMode = mode;
+    $('welcome').classList.add('hidden');
+    $('app').classList.add('hidden');
+    $('auth').classList.remove('hidden');
+    $('authTitle').textContent = mode === 'signup' ? 'Create your Connecta account' : 'Log in to Connecta';
+    $('authSubmit').textContent = mode === 'signup' ? 'Create account' : 'Log in';
+    $('name').classList.toggle('hidden', mode === 'login');
+    $('name').required = mode === 'signup';
+    $('username').classList.toggle('hidden', mode === 'login');
+    $('username').required = mode === 'signup';
+    $('authMessage').textContent = '';
+  };
+
+  window.goHome = function() {
+    if (!window.connectaFirebaseReady) {
+      $('welcome').classList.toggle('hidden', !!localUser);
+      $('auth').classList.add('hidden');
+      $('app').classList.toggle('hidden', !localUser);
+    }
+  };
+
+  window.logout = function() {
+    if (window.connectaFirebaseReady) return;
+    localUser = null;
+    localStorage.removeItem('connecta_demo_user');
+    renderFallback();
+  };
+
+  window.showProfile = function() {
+    if (window.connectaFirebaseReady || !localUser) {
+      if (!localUser) window.showAuth('login');
+      return;
+    }
+    $('profilePanel').classList.remove('hidden');
+    $('profileDetails').innerHTML = `
+      <div class="notice">
+        <div class="userline">
+          <div><strong>${escapeText(localUser.name)}</strong><p>@${escapeText(localUser.username)}</p></div>
+          <span class="small">0 followers · 0 following</span>
+        </div>
+        <p>This is your local Connecta demo profile.</p>
+      </div>`;
+  };
+
+  window.createPost = function() {
+    if (window.connectaFirebaseReady) return;
+    if (!localUser) {
+      $('postStatus').textContent = 'Please log in to Connecta before publishing a post.';
+      return;
+    }
+    const text = $('postText').value.trim();
+    if (!text) {
+      $('postStatus').textContent = 'Write something before publishing.';
+      return;
+    }
+    fallbackPosts.unshift({id: String(Date.now()), name: localUser.name, text, likes: 0});
+    localStorage.setItem('connecta_demo_posts', JSON.stringify(fallbackPosts));
+    $('postText').value = '';
+    $('postStatus').textContent = 'Published to your local Connecta feed.';
+    renderFallbackFeed();
+  };
+
+  window.showMessages = function() {
+    if (window.connectaFirebaseReady) return;
+    if (!localUser) { window.showAuth('login'); return; }
+    $('messagesPanel').classList.remove('hidden');
+  };
+
+  window.showNotifications = function() {
+    if (window.connectaFirebaseReady) return;
+    if (!localUser) { window.showAuth('login'); return; }
+    $('notifications').classList.remove('hidden');
+  };
+
+  $('authForm').addEventListener('submit', event => {
+    if (window.connectaFirebaseReady) return;
+    event.preventDefault();
+    const mode = window.connectaAuthMode || 'signup';
+    const name = $('name').value.trim();
+    const username = $('username').value.trim().replace(/^@/, '').toLowerCase();
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    if (mode === 'signup' && (!name || !/^[a-z0-9_]{3,20}$/.test(username))) {
+      $('authMessage').textContent = 'Enter your name and a username of 3–20 letters, numbers or underscores.';
+      return;
+    }
+    if (!email || password.length < 6) {
+      $('authMessage').textContent = 'Enter a valid email and a password of at least 6 characters.';
+      return;
+    }
+    localUser = {name: name || email.split('@')[0], username: username || email.split('@')[0], email};
+    localStorage.setItem('connecta_demo_user', JSON.stringify(localUser));
+    renderFallback();
+  });
+
+  $('feed').addEventListener('click', event => {
+    if (window.connectaFirebaseReady) return;
+    const button = event.target.closest('[data-local-like]');
+    if (!button) return;
+    const post = fallbackPosts.find(item => item.id === button.dataset.localLike);
+    if (!post) return;
+    post.likes = (post.likes || 0) + 1;
+    localStorage.setItem('connecta_demo_posts', JSON.stringify(fallbackPosts));
+    renderFallbackFeed();
+  });
+
+  renderFallback();
+})();
+</script>
 <script type="module">
  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
- import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
+ import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
- import { getFirestore, doc, setDoc, getDoc, collection, query, where, getDocs, addDoc, onSnapshot, orderBy, serverTimestamp, updateDoc, deleteDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+ import { getFirestore, doc, setDoc, getDoc, collection, query, where, getDocs, addDoc, onSnapshot, orderBy, serverTimestamp, updateDoc, deleteDoc, arrayUnion, arrayRemove, writeBatch } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+ import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js";
 const $=id=>document.getElementById(id);
 let currentUser=null; // Firebase Auth is the source of truth; don't trust stale local sign-in state
 function readStoredArray(key){try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value:[];}catch{return[];}}
@@ -240,7 +421,18 @@ async function showProfile(){if(!currentUser){showAuth('login');return;}hideFeat
 window.uploadConnectaImage=async function(kind){const me=auth.currentUser,input=$(kind==='photo'?'profilePhotoFile':'profileCoverFile'),file=input?.files?.[0],status=$('profileEditStatus');if(!me||!file){status.textContent='Choose an image file first.';return;}if(!file.type.startsWith('image/')){status.textContent='Please choose an image.';return;}if(file.size>5*1024*1024){status.textContent='Image must be 5 MB or smaller.';return;}status.textContent='Uploading image…';try{const path=`profileMedia/${me.uid}/${kind}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`,r=storageRef(storage,path);await uploadBytes(r,file);const url=await getDownloadURL(r);await setDoc(doc(db,'users',me.uid),kind==='photo'?{photoURL:url}:{coverURL:url},{merge:true});status.textContent=kind==='photo'?'Profile photo updated!':'Cover image updated!';await showProfile();}catch(err){status.textContent='Upload failed: '+err.message;}}
 window.saveConnectaBio=async function(){const me=auth.currentUser,bio=$('profileBio').value.trim();if(!me)return;try{await setDoc(doc(db,'users',me.uid),{bio},{merge:true});$('profileEditStatus').textContent='Bio saved.';}catch(err){$('profileEditStatus').textContent='Could not save bio: '+err.message;}}
 function closeProfile(){$('profilePanel').classList.add('hidden');}
-function hideFeaturePanels(){['explorePanel','profilePanel','userSearchPanel','messagesPanel','notifications','communitiesPanel'].forEach(id=>{if($(id))$(id).classList.add('hidden');});}
+function hideFeaturePanels(){['explorePanel','profilePanel','userSearchPanel','messagesPanel','notifications','communitiesPanel','tipPanel','creatorSetupPanel'].forEach(id=>{if($(id))$(id).classList.add('hidden');});}
+function showCreatorSetup(){if(!auth.currentUser){showAuth('login');return;}hideFeaturePanels();$('creatorSetupPanel').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'});}
+function closeCreatorSetup(){$('creatorSetupPanel').classList.add('hidden');}
+window.startCreatorOnboarding=async function(){const status=el('creatorSetupStatus');if(!auth.currentUser){status.textContent='Please log in first.';return;}status.textContent='Opening secure Stripe setup…';try{const result=await startCreatorOnboardingCall();if(!result.data?.url)throw new Error('Stripe did not return an onboarding link.');window.location.assign(result.data.url);}catch(err){status.textContent='Could not open Stripe setup: '+(err.message||err);}};
+window.openTipPanel=function(uid,name){if(!auth.currentUser){showAuth('login');return;}if(!uid||uid===auth.currentUser.uid)return;hideFeaturePanels();tipRecipientUid=uid;$('tipTitle').textContent='Send a tip to '+(name||'this creator');$('tipAmount').value='';$('tipStatus').textContent='';$('tipPanel').classList.remove('hidden');$('tipAmount').focus();};
+window.closeTipPanel=function(){$('tipPanel').classList.add('hidden');tipRecipientUid=null;};
+let checkoutInProgress=false;
+async function openCheckout(payload,statusNode){if(checkoutInProgress)return;checkoutInProgress=true;statusNode.textContent='Opening secure Stripe Checkout…';try{const result=await createCreatorCheckoutCall(payload);if(!result.data?.url)throw new Error('Stripe did not return a Checkout link.');window.location.assign(result.data.url);}catch(err){statusNode.textContent='Could not start checkout: '+(err.message||err);}finally{checkoutInProgress=false;}}
+window.sendCreatorTip=async function(){const raw=$('tipAmount').value.trim(),currency=$('tipCurrency').value;if(!tipRecipientUid){$('tipStatus').textContent='Choose a creator to tip.';return;}if(!/^\d+(?:\.\d{1,2})?$/.test(raw)){ $('tipStatus').textContent='Enter an amount with at most two decimal places.';return;}const amountMinor=Math.round(Number(raw)*100);if(!Number.isSafeInteger(amountMinor)||amountMinor<100||amountMinor>100000000){$('tipStatus').textContent='Tip must be between 1.00 and 1,000,000.00.';return;}await openCheckout({type:'tip',creatorUid:tipRecipientUid,amountMinor,currency},$('tipStatus'));};
+window.buyPremiumPost=async function(postId){const post=posts.find(item=>item.id===postId);if(!post||!post.isPaid){$('paymentsStatus').textContent='This paid post is no longer available.';return;}await openCheckout({type:'paid-post',postId,currency:post.currency},$('paymentsStatus'));};
+window.readPremiumPost=async function(postId){const targets=Array.from(document.querySelectorAll('.premium-content')).filter(target=>target.dataset.postId===postId);if(!targets.length)return;targets.forEach(target=>target.textContent='Verifying your access…');try{const result=await getPremiumPostCall({postId});const content='<div class="notice"><strong>Unlocked content</strong><p>'+escapeHtml(result.data.text).replace(/\n/g,'<br>')+'</p></div>';targets.forEach(target=>target.innerHTML=content);}catch(err){targets.forEach(target=>target.textContent='Could not unlock this post: '+(err.message||err));}};
+function handleCheckoutReturn(){const params=new URLSearchParams(window.location.search),payment=params.get('payment'),sessionId=params.get('session_id');if(payment!=='success'&&payment!=='cancelled')return;history.replaceState({},'',window.location.pathname+window.location.hash);if(payment==='cancelled'){$('paymentsStatus').textContent='Checkout cancelled. No payment was taken.';return;}if(!sessionId){$('paymentsStatus').textContent='Checkout returned without a session ID.';return;}finalizeCreatorCheckoutCall({sessionId}).then(result=>{if(result.data.type==='paid-post'&&result.data.postId)paidPostIds.add(result.data.postId);renderFeed();$('paymentsStatus').textContent=result.data.type==='tip'?'Thanks for supporting a creator!':'Payment confirmed. Your post is unlocked.';}).catch(err=>{$('paymentsStatus').textContent='Payment verification failed: '+(err.message||err);});}
 function showExplore(){hideFeaturePanels();$('explorePanel').classList.remove('hidden');filterExplorePosts();window.scrollTo({top:0,behavior:'smooth'});}
 function closeExplore(){$('explorePanel').classList.add('hidden');}
 window.searchConnectaMembers=async function(){
@@ -267,16 +459,20 @@ window.toggleConnectaFollow=async function(targetUid,action){
  const me=auth.currentUser;if(!me||!targetUid||targetUid===me.uid)return;
  const myRef=doc(db,'users',me.uid),targetRef=doc(db,'users',targetUid),adding=action==='follow';
  try{
-  await updateDoc(myRef,{following:adding?arrayUnion(targetUid):arrayRemove(targetUid)});
-  await updateDoc(targetRef,{followers:adding?arrayUnion(me.uid):arrayRemove(me.uid)});
+  const batch=writeBatch(db);
+  batch.update(myRef,{following:adding?arrayUnion(targetUid):arrayRemove(targetUid)});
+  batch.update(targetRef,{followers:adding?arrayUnion(me.uid):arrayRemove(me.uid)});
   if(adding){
-   const meSnap=await getDoc(myRef),meData=meSnap.exists()?meSnap.data():{};
-   await addDoc(collection(db,'notifications'),{recipientUid:targetUid,actorUid:me.uid,type:'follow',text:(meData.name||me.displayName||'Member')+' started following you.',read:false,createdAt:serverTimestamp()});
+   batch.set(doc(collection(db,'notifications')),{recipientUid:targetUid,actorUid:me.uid,type:'follow',text:(me.displayName||'Member')+' started following you.',read:false,createdAt:serverTimestamp()});
   }
+  await batch.commit();
+  if(adding)followingIds.add(targetUid);else followingIds.delete(targetUid);
+  renderFeed();
+  if(!$('explorePanel').classList.contains('hidden'))filterExplorePosts();
   if(!el('userSearchPanel').classList.contains('hidden')&&el('memberUsernameQuery').value.trim())await searchConnectaMembers();
  }catch(err){el('memberSearchStatus').textContent='Could not update follow: '+(err.code||err.message)+' (check Firestore rules).';}
 };
-function filterExplorePosts(){let term=($('exploreQuery')?.value||'').trim().toLowerCase();let list=(posts||[]).filter(p=>!term||String(p.text||'').toLowerCase().includes(term)||String(p.name||'').toLowerCase().includes(term));$('exploreResults').innerHTML=list.length?list.map(p=>`<div class="notice"><strong>${escapeHtml(p.name||'Connecta member')}</strong><p>${escapeHtml(p.text||'')}</p><span class="small">${(p.likes||[]).length} likes · ${(p.comments||[]).length} comments</span></div>`).join(''):'<p class="small">No posts match that search yet.</p>'; }
+function filterExplorePosts(){let term=($('exploreQuery')?.value||'').trim().toLowerCase();let list=(posts||[]).filter(p=>!term||String(p.text||'').toLowerCase().includes(term)||String(p.name||'').toLowerCase().includes(term));$('exploreResults').innerHTML=list.length?list.map(renderPostCard).join(''):'<p class="small">No posts match that search yet.</p>'; }
 function showCommunities(){hideFeaturePanels();let panel=$('communitiesPanel');if(!panel){panel=document.createElement('div');panel.id='communitiesPanel';panel.className='panel';panel.innerHTML=`<div class="userline"><h2>Connecta Communities</h2><button class="secondary" onclick="closeCommunities()">Close</button></div>
 <p>Create a space around an interest, meet members, and share posts inside your community.</p>
 <div class="notice"><h3>Create a community</h3><input id="communityName" maxlength="50" placeholder="Community name (e.g. Tech Builders)"><textarea id="communityAbout" maxlength="240" placeholder="What is this community about?"></textarea><button onclick="createCommunity()">Create Community</button><p id="communityStatus" class="small"></p></div>
@@ -289,17 +485,36 @@ window.createCommunity=async function(){const name=$('communityName').value.trim
 window.joinCommunity=async function(id){if(!auth.currentUser)return;try{await updateDoc(doc(db,'communities',id),{memberUids:arrayUnion(auth.currentUser.uid)});$('communityStatus').textContent='You joined the community.';await loadCommunities();}catch(err){$('communityStatus').textContent='Could not join: '+err.message;}}
 window.openCommunity=async function(id){try{const snap=await getDoc(doc(db,'communities',id));if(!snap.exists())return;const c=snap.data();activeCommunity={id,...c};$('communityRoom').classList.remove('hidden');$('communityRoomTitle').textContent=c.name||'Community';$('communityRoomAbout').textContent=c.about||'Connecta community';$('communityPosts').innerHTML='<p class="small">Loading posts…</p>';if(communityPostsUnsubscribe)communityPostsUnsubscribe();communityPostsUnsubscribe=onSnapshot(query(collection(db,'communities',id,'posts'),orderBy('createdAt','desc')),ps=>{$('communityPosts').innerHTML=ps.size?ps.docs.map(d=>{const x=d.data();return `<div class="notice"><strong>${escapeHtml(x.authorName||'Member')}</strong><p>${escapeHtml(x.text||'')}</p><span class="small">${escapeHtml(x.createdAt?.toDate?.().toLocaleString?.()||'')}</span></div>`;}).join(''):'<p class="small">No posts here yet. Be the first to share!</p>';},err=>$('communityPosts').innerHTML='<p class="small">Post loading error: '+escapeHtml(err.message)+'</p>');}catch(err){$('communityPostStatus').textContent='Could not open community: '+err.message;}}
 window.publishCommunityPost=async function(){const text=$('communityPostText').value.trim();if(!activeCommunity||!auth.currentUser){$('communityPostStatus').textContent='Open a community and log in first.';return;}if(!text){$('communityPostStatus').textContent='Write a post first.';return;}try{await addDoc(collection(db,'communities',activeCommunity.id,'posts'),{text,uid:auth.currentUser.uid,authorName:auth.currentUser.displayName||'Member',createdAt:serverTimestamp()});$('communityPostText').value='';$('communityPostStatus').textContent='Published in community.';}catch(err){$('communityPostStatus').textContent='Could not publish: '+err.message;}};
-function renderFeed(){$('feed').innerHTML=posts.map(p=>`<div class="panel"><div class="userline"><strong>${escapeHtml(p.name)}</strong><span class="badge">COMMUNITY POST</span></div><p>${escapeHtml(p.text||'')}</p>${p.imageURL?`<img src="${escapeHtml(p.imageURL)}" alt="Post image" loading="lazy" style="display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0;background:#10101c">`:''}<div class="feed-actions"><button class="secondary" onclick="likePost('${p.id}')">♥ ${(p.likes||[]).length} Like</button></div><div style="margin-top:14px">${(p.comments||[]).map(c=>`<p style="padding:7px 0"><strong>${escapeHtml(c.name)}:</strong> ${escapeHtml(c.text)}</p>`).join('')}</div><input id="comment-${p.id}" placeholder="Write a comment"><button onclick="commentPost('${p.id}')">Comment</button></div>`).join('')||'<div class="panel"><p>No posts yet. Be the first to share something!</p></div>'}
+async function loadPurchasedPosts(){paidPostIds=new Set();try{const result=await listPurchasedPostsCall();paidPostIds=new Set(result.data.postIds||[]);renderFeed();}catch(err){el('paymentsStatus').textContent='Could not sync purchased posts: '+err.message;}}
+function renderPostCard(p){
+ const postId=String(p.id||''),encodedPostId=encodeURIComponent(postId),uid=String(p.uid||''),encodedUid=encodeURIComponent(uid);
+ const self=uid===auth.currentUser?.uid,following=followingIds.has(uid),paid=!!p.isPaid,unlocked=paidPostIds.has(postId);
+ const price=paid&&Number.isSafeInteger(p.priceMinor)&&['usd','eur','gbp'].includes(p.currency)?new Intl.NumberFormat(undefined,{style:'currency',currency:p.currency.toUpperCase()}).format(p.priceMinor/100):'';
+ const followButton=!self&&uid?`<button class="secondary" onclick="toggleConnectaFollow(decodeURIComponent('${encodedUid}'),'${following?'unfollow':'follow'}')">${following?'Following':'Follow'}</button>`:'';
+ const paidContent=paid?`<div class="notice paid-post"><p>Unlock the creator's full text${price?' for '+escapeHtml(price):''}.</p>${self||unlocked?`<button class="secondary" onclick="readPremiumPost(decodeURIComponent('${encodedPostId}'))">${self?'View your paid post':'Read unlocked post'}</button>`:`<button onclick="buyPremiumPost(decodeURIComponent('${encodedPostId}'))">Unlock paid post</button>`}<div class="premium-content" data-post-id="${escapeHtml(postId)}"></div></div>`:'';
+ const tipButton=!self&&uid?`<button class="secondary" onclick="openTipPanel(decodeURIComponent('${encodedUid}'))">Tip creator</button>`:'';
+ return `<div class="panel"><div class="userline"><strong>${escapeHtml(p.name||'Connecta member')}</strong><div style="display:flex;gap:8px;align-items:center">${paid?`<span class="badge">PAID POST · ${escapeHtml(price)}</span>`:'<span class="badge">COMMUNITY POST</span>'}${followButton}</div></div><p>${escapeHtml(p.text||'')}</p>${p.imageURL?`<img src="${escapeHtml(p.imageURL)}" alt="Post image" loading="lazy" style="display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0;background:#10101c">`:''}${paidContent}<div class="feed-actions"><button class="secondary" onclick="likePost(decodeURIComponent('${encodedPostId}'))">♥ ${(p.likes||[]).length} Like</button>${tipButton}</div><div style="margin-top:14px">${(p.comments||[]).map(c=>`<p style="padding:7px 0"><strong>${escapeHtml(c.name||'Member')}:</strong> ${escapeHtml(c.text||'')}</p>`).join('')}</div><input placeholder="Write a comment"><button onclick="commentPost(decodeURIComponent('${encodedPostId}'),this)">Comment</button></div>`;
+}
+function renderFeed(){$('feed').innerHTML=posts.map(renderPostCard).join('')||'<div class="panel"><p>No posts yet. Be the first to share something!</p></div>'}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden',signed);$('auth').classList.add('hidden');$('app').classList.toggle('hidden',!signed);$('loginTop').classList.toggle('hidden',signed);$('signupTop').classList.toggle('hidden',signed);$('logoutTop').classList.toggle('hidden',!signed);$('bellBtn').classList.toggle('hidden',!signed);$('messagesTop').classList.toggle('hidden',!signed);if(signed){if($('hello'))$('hello').textContent='Welcome, '+currentUser.name+'!';renderFeed();renderNotices();updateBell();$('profileTop').classList.remove('hidden');}}
 
  const firebaseConfig={apiKey:"AIzaSyB-app0ltxcqFt3y0Rgq5_O_bPPh1FWac8",authDomain:"connecta-e002a.firebaseapp.com",projectId:"connecta-e002a",storageBucket:"connecta-e002a.firebasestorage.app",messagingSenderId:"8680959115",appId:"1:8680959115:web:cf61eb97b8dfcfcb62f88e",measurementId:"G-NNHL1WLN60"};
  const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), storage=getStorage(app);
+ const functions=getFunctions(app,'us-central1');
+ window.connectaFirebaseReady=true;
  window.connectaFirebaseApp=app;
  let activeChat=null, chatUnsubscribe=null, listUnsubscribe=null;
  const el=id=>document.getElementById(id);
  const cleanEmail=e=>e.trim().toLowerCase();
  const chatIdFor=(a,b)=>[a,b].sort().join('__').replaceAll('.','_');
+ const startCreatorOnboardingCall=httpsCallable(functions,'startCreatorOnboarding');
+ const createPremiumPostCall=httpsCallable(functions,'createPremiumPost');
+ const createCreatorCheckoutCall=httpsCallable(functions,'createCreatorCheckout');
+ const getPremiumPostCall=httpsCallable(functions,'getPremiumPost');
+ const listPurchasedPostsCall=httpsCallable(functions,'listPurchasedPosts');
+ const finalizeCreatorCheckoutCall=httpsCallable(functions,'finalizeCreatorCheckout');
+ let followingIds=new Set(), paidPostIds=new Set(), paidPostsUnsubscribe=null, tipRecipientUid=null;
  function status(t){el('authMessage').textContent=t;}
  // Capture the form before the prototype's local-only handler; Firebase handles sign-up/log-in.
  el('authForm').addEventListener('submit',async e=>{
@@ -326,13 +541,13 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
    // Render the signed-in screen immediately instead of waiting for a profile read.
    let profile={name:user.displayName||user.email.split('@')[0],email:user.email,uid:user.uid};
    currentUser=profile;localStorage.setItem('connecta_current',JSON.stringify(profile));render();
-   listenChats();listenFeed();listenNotices();
+   listenChats();listenFeed();listenNotices();loadPurchasedPosts();handleCheckoutReturn();
    // Load extra profile data in the background.
    getDoc(doc(db,'users',user.uid)).then(snap=>{
     if(!snap.exists()&&user.providerData.some(p=>p.providerId==='google.com')){const fresh={uid:user.uid,name:user.displayName||'Connecta member',username:'user_'+user.uid.slice(0,8).toLowerCase(),createdAt:serverTimestamp()};setDoc(doc(db,'users',user.uid),fresh,{merge:true}).catch(e=>console.warn(e.message));}
-    if(snap.exists()){profile={...profile,...snap.data()};currentUser=profile;localStorage.setItem('connecta_current',JSON.stringify(profile));render();}
+    if(snap.exists()){profile={...profile,...snap.data()};followingIds=new Set(profile.following||[]);currentUser=profile;localStorage.setItem('connecta_current',JSON.stringify(profile));render();}
    }).catch(()=>{});
-  }else{currentUser=null;localStorage.removeItem('connecta_current');render();if(listUnsubscribe)listUnsubscribe();if(chatUnsubscribe)chatUnsubscribe();if(feedUnsubscribe)feedUnsubscribe();if(noticesUnsubscribe)noticesUnsubscribe();}
+  }else{currentUser=null;followingIds=new Set();paidPostIds=new Set();localStorage.removeItem('connecta_current');render();if(listUnsubscribe)listUnsubscribe();if(chatUnsubscribe)chatUnsubscribe();if(feedUnsubscribe)feedUnsubscribe();if(noticesUnsubscribe)noticesUnsubscribe();}
  });
 
  window.openMemberProfile=async function(uid){
@@ -357,7 +572,7 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
      <div><strong>${escapeHtml(u.name||'Connecta member')}</strong><p>@${escapeHtml(u.username||'username not set')}</p></div>
     </div><span class="small">${followers.length} followers · ${following.length} following</span></div>
     <p>${escapeHtml(u.bio||'This member has not added a bio yet.')}</p>
-    ${isSelf?'<button onclick="showProfile()">Edit My Profile</button>':`<button onclick="toggleConnectaFollow('${uid}','${isFollowing?'unfollow':'follow'}').then(()=>openMemberProfile('${uid}'))">${isFollowing?'Unfollow':'Follow'}</button>`}
+    ${isSelf?'<button onclick="showProfile()">Edit My Profile</button>':`<button onclick="toggleConnectaFollow('${uid}','${isFollowing?'unfollow':'follow'}').then(()=>openMemberProfile('${uid}'))">${isFollowing?'Unfollow':'Follow'}</button> <button class="secondary" onclick="openTipPanel('${uid}')">Tip creator</button>`}
    </div><h3 style="margin:18px 0 10px">Member Posts</h3><div id="publicMemberPosts"></div>`;
    el('publicMemberPosts').innerHTML=memberPosts.length?memberPosts.map(p=>`<div class="notice"><p>${escapeHtml(p.text||'')}</p>${p.imageURL?`<img src="${escapeHtml(p.imageURL)}" alt="Member post image" loading="lazy" style="width:100%;max-height:360px;object-fit:contain;border-radius:10px">`:''}<span class="small">${(p.likes||[]).length} likes · ${(p.comments||[]).length} comments</span></div>`).join(''):'<p class="small">This member has not published any posts yet.</p>';
    window.scrollTo({top:0,behavior:'smooth'});
@@ -379,7 +594,9 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
    const q=query(collection(db,'users'),where('username','==',term));
    const snap=await getDocs(q);
    const matches=snap.docs.map(d=>d.data()).filter(u=>u.uid!==auth.currentUser?.uid);
-   results.innerHTML=matches.length?matches.map(u=>`<div class="notice"><strong>${escapeHtml(u.name||'Connecta member')}</strong><p class="small">@${escapeHtml(u.username||'')}</p><button class="secondary" onclick="viewMemberProfile(decodeURIComponent('${encodeURIComponent(u.uid||'')}'))">View Profile</button> <button onclick="followMember(decodeURIComponent('${encodeURIComponent(u.uid||'')}'))">Follow</button> <button onclick="startChatByUid(decodeURIComponent('${encodeURIComponent(u.uid||'')}'),decodeURIComponent('${encodeURIComponent(u.name||u.username||'Connecta member')}'))">Message</button></div>`).join(''):'<p>No member found with that username. Check the spelling.</p>';
+   const meSnap=auth.currentUser?await getDoc(doc(db,'users',auth.currentUser.uid)):null;
+   const following=(meSnap?.exists()?meSnap.data().following:[])||[];
+   results.innerHTML=matches.length?matches.map(u=>{const isFollowing=following.includes(u.uid);return `<div class="notice"><strong>${escapeHtml(u.name||'Connecta member')}</strong><p class="small">@${escapeHtml(u.username||'')}</p><button class="secondary" onclick="viewMemberProfile(decodeURIComponent('${encodeURIComponent(u.uid||'')}'))">View Profile</button> <button onclick="followMember(decodeURIComponent('${encodeURIComponent(u.uid||'')}'))">${isFollowing?'Following':'Follow'}</button> <button onclick="startChatByUid(decodeURIComponent('${encodeURIComponent(u.uid||'')}'),decodeURIComponent('${encodeURIComponent(u.name||u.username||'Connecta member')}'))">Message</button></div>`;}).join(''):'<p>No member found with that username. Check the spelling.</p>';
   }catch(err){results.innerHTML='<p class="small">Search failed: '+escapeHtml(err.message)+'<br>Check that Firestore allows signed-in users to read public user profiles.</p>';}
  };
  el('connectaSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchConnectaUsers(e.target.value);}});
@@ -391,8 +608,8 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
   }catch(err){el('messageStatus').textContent='Could not start chat: '+err.message;}
  }
  window.viewMemberProfile=uid=>openMemberProfile(uid);
- window.followMember=async uid=>{const me=auth.currentUser;if(!me||!uid||uid===me.uid)return;const snap=await getDoc(doc(db,'users',me.uid));await toggleConnectaFollow(uid,(snap.data()?.following||[]).includes(uid)?'unfollow':'follow');};
- window.openFollowingFeed=async function(){if(!auth.currentUser){showAuth('login');return;}const out=el('exploreResults');out.innerHTML='<p class="small">Loading your following feed…</p>';try{const me=await getDoc(doc(db,'users',auth.currentUser.uid)),ids=me.data()?.following||[];const list=(posts||[]).filter(p=>ids.includes(p.uid));out.innerHTML=list.map(p=>`<div class="notice"><strong>${escapeHtml(p.name||'Member')}</strong><p>${escapeHtml(p.text||'')}</p>${p.imageURL?`<img src="${escapeHtml(p.imageURL)}" alt="Post image" loading="lazy" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px">`:''}<span class="small">${(p.likes||[]).length} likes · ${(p.comments||[]).length} comments</span></div>`).join('')||'<p class="small">No posts from people you follow yet.</p>';}catch(err){out.innerHTML='<p class="small">Could not load following feed: '+escapeHtml(err.message)+'</p>';}};
+ window.followMember=async uid=>{const me=auth.currentUser;if(!me||!uid||uid===me.uid)return;const snap=await getDoc(doc(db,'users',me.uid));await toggleConnectaFollow(uid,(snap.data()?.following||[]).includes(uid)?'unfollow':'follow');if(el('connectaSearch').value.trim())await searchConnectaUsers(el('connectaSearch').value);};
+ window.openFollowingFeed=async function(){if(!auth.currentUser){showAuth('login');return;}const out=el('exploreResults');out.innerHTML='<p class="small">Loading your following feed…</p>';try{const me=await getDoc(doc(db,'users',auth.currentUser.uid)),ids=me.data()?.following||[];followingIds=new Set(ids);const list=(posts||[]).filter(p=>ids.includes(p.uid));out.innerHTML=list.map(renderPostCard).join('')||'<p class="small">No posts from people you follow yet.</p>';}catch(err){out.innerHTML='<p class="small">Could not load following feed: '+escapeHtml(err.message)+'</p>';}};
  window.startChatByUid=startChatByUid;
  async function startChat(){
   const username=el('recipientName').value.trim().replace(/^@/,'').toLowerCase();
@@ -411,7 +628,7 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
  }
  function openChat(id,name){activeChat=id;el('chatArea').classList.remove('hidden');el('chatTitle').textContent='Chat with '+name;el('chatMessages').innerHTML='<p class="small">Loading messages…</p>';if(chatUnsubscribe)chatUnsubscribe();
   const q=query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc'));
-  chatUnsubscribe=onSnapshot(q,snap=>{el('chatMessages').innerHTML='';snap.forEach(d=>{const m=d.data(),div=document.createElement('div');div.style.cssText='padding:8px;margin:5px 0;background:#25253c;border-radius:8px';const time=m.createdAt?.toDate?.().toLocaleString()||'Sending…';div.innerHTML='<strong>'+escapeHtml(m.senderName||'Member')+'</strong><p>'+escapeHtml(m.text)+'</p><span class="small">'+escapeHtml(time)+'</span>';el('chatMessages').appendChild(div);});el('chatMessages').scrollTop=el('chatMessages').scrollHeight;},err=>el('messageStatus').textContent='Message loading error: '+err.message);
+  chatUnsubscribe=onSnapshot(q,snap=>{el('chatMessages').innerHTML='';snap.forEach(d=>{const m=d.data(),div=document.createElement('div');div.style.cssText='padding:8px;margin:5px 0;background:#25253c;border-radius:8px';const time=m.createdAt?.toDate?.().toLocaleString()||'Sending…';let media='';if(m.mediaURL&&typeof m.mediaURL==='string'&&m.mediaType){try{const url=new URL(m.mediaURL);if(url.protocol==='https:'&&m.mediaType.startsWith('image/'))media=`<img src="${escapeHtml(url.href)}" alt="Photo shared in chat" loading="lazy" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:8px 0">`;else if(url.protocol==='https:'&&m.mediaType.startsWith('video/'))media=`<video src="${escapeHtml(url.href)}" controls playsinline preload="metadata" style="display:block;width:100%;max-height:320px;border-radius:10px;margin:8px 0">Your browser cannot play this video.</video>`;}catch{media='';}}div.innerHTML='<strong>'+escapeHtml(m.senderName||'Member')+'</strong>'+(m.text?'<p>'+escapeHtml(m.text)+'</p>':'')+media+'<span class="small">'+escapeHtml(time)+'</span>';el('chatMessages').appendChild(div);});el('chatMessages').scrollTop=el('chatMessages').scrollHeight;},err=>el('messageStatus').textContent='Message loading error: '+err.message);
  }
 
  // Cloud-backed community feed and notifications (Firestore)
@@ -434,23 +651,32 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
  }
  window.createPost=async()=>{
   const box=el('postText'),button=box.closest('.composer').querySelector('.composer-action button');
-  const text=box.value.trim(),file=el('postImage').files[0];
+  const text=box.value.trim(),file=el('postImage').files[0],premiumText=el('premiumPostText').value.trim(),priceText=el('premiumPostPrice').value.trim(),currency=el('premiumPostCurrency').value,me=auth.currentUser;
   if(!text&&!file){el('postStatus').textContent='Write something or choose a photo before publishing.';return;}
-  if(!auth.currentUser){el('postStatus').textContent='Please log in to Connecta before publishing a post.';return;}
+  if(!me){el('postStatus').textContent='Please log in to Connecta before publishing a post.';return;}
+  if(!!premiumText!==!!priceText){el('postStatus').textContent='Add both paid text and a price, or leave both empty.';return;}
+  if(premiumText&&(!/^\d+(?:\.\d{1,2})?$/.test(priceText)||Number(priceText)<1||Number(priceText)>1000000)){el('postStatus').textContent='Paid-post price must be between 1.00 and 1,000,000.00.';return;}
+  if(premiumText&&!text){el('postStatus').textContent='Add a public teaser so people know what the paid post contains.';return;}
   if(file&&(!file.type.startsWith('image/')||file.size>5*1024*1024)){el('postImageStatus').textContent='Choose an image under 5 MB.';return;}
   button.disabled=true;button.textContent='Publishing…';
+  let uploadedImageRef=null,postCreated=false;
   try{
    let imageURL='';
    if(file){
     el('postImageStatus').textContent='Uploading photo…';
-    const imageRef=storageRef(storage,'postMedia/'+auth.currentUser.uid+'/'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_'));
-    await uploadBytes(imageRef,file);
-    imageURL=await getDownloadURL(imageRef);
+    uploadedImageRef=storageRef(storage,'postMedia/'+me.uid+'/'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_'));
+    await uploadBytes(uploadedImageRef,file);
+    imageURL=await getDownloadURL(uploadedImageRef);
    }
-   await addDoc(collection(db,'posts'),{uid:auth.currentUser.uid,name:auth.currentUser.displayName||'Member',text,imageURL,likes:[],comments:[],createdAt:serverTimestamp()});
-   box.value='';el('postImage').value='';el('postImageStatus').textContent='';
-   el('postStatus').textContent='Published to Firebase. Your post should appear in the live feed on other devices too.';
-  }catch(err){el('postStatus').textContent='Could not publish post: '+(err.code||err.message);}
+   if(premiumText){
+    const result=await createPremiumPostCall({text,premiumText,priceMinor:Math.round(Number(priceText)*100),currency,imageURL});
+    if(!result.data?.postId)throw new Error('The paid post could not be confirmed.');
+   }else{
+    await addDoc(collection(db,'posts'),{uid:me.uid,name:me.displayName||'Member',text,imageURL,likes:[],comments:[],createdAt:serverTimestamp()});
+   }
+   postCreated=true;box.value='';el('postImage').value='';el('postImageStatus').textContent='';el('premiumPostText').value='';el('premiumPostPrice').value='';
+   el('postStatus').textContent=premiumText?'Paid post published. The teaser is visible in the feed.':'Status posted to your Connecta feed.';
+  }catch(err){let detail=err.code||err.message;if(uploadedImageRef&&!postCreated){try{await deleteObject(uploadedImageRef);}catch(cleanupError){detail+=' Photo cleanup failed: '+cleanupError.message;}}el('postStatus').textContent='Could not publish post: '+detail;}
   finally{button.disabled=false;button.innerHTML='Publish post <span>→</span>';}
  };
  window.likePost=async id=>{
@@ -462,8 +688,8 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
    if(p.uid!==uid&&!alreadyLiked)await addDoc(collection(db,'notifications'),{recipientUid:p.uid,actorUid:uid,postId:id,type:'like',text:(auth.currentUser.displayName||'Member')+' liked your post.',read:false,createdAt:serverTimestamp()});
   }catch(err){el('authMessage').textContent='Could not update like: '+err.message;}
  };
- window.commentPost=async id=>{
-  const input=el('comment-'+id),text=input.value.trim(),p=posts.find(x=>x.id===id);if(!text||!p||!auth.currentUser)return;
+ window.commentPost=async(id,button)=>{
+   const input=button?.previousElementSibling||el('comment-'+id),text=input.value.trim(),p=posts.find(x=>x.id===id);if(!text||!p||!auth.currentUser)return;
   const comment={uid:auth.currentUser.uid,name:auth.currentUser.displayName||'Member',text,createdAt:Date.now()};
   try{
    await updateDoc(doc(db,'posts',id),{comments:arrayUnion(comment)});input.value='';
@@ -482,10 +708,46 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
  function updateBell(){el('bellDot').classList.toggle('hidden',!(notices||[]).some(n=>!n.read));}
 
  el('messageText').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();window.sendMessage();}});
- window.sendMessage=async()=>{const text=el('messageText').value.trim();if(!text||!activeChat||!auth.currentUser)return;el('messageText').value='';try{await addDoc(collection(db,'chats',activeChat,'messages'),{text,senderUid:auth.currentUser.uid,senderName:auth.currentUser.displayName||'Member',createdAt:serverTimestamp()});await setDoc(doc(db,'chats',activeChat),{lastMessage:text,updatedAt:serverTimestamp()},{merge:true});}catch(err){el('messageStatus').textContent='Could not send: '+err.message;el('messageText').value=text;}};
+ el('messageMedia').addEventListener('change',event=>{const file=event.target.files[0];el('messageMediaStatus').textContent=file?`Selected ${file.type.startsWith('video/')?'video':'photo'}: ${file.name}`:'';});
+ window.sendMessage=async()=>{
+  const text=el('messageText').value.trim(),input=el('messageMedia'),file=input.files[0],status=el('messageStatus');
+  if(!text&&!file){status.textContent='Write a message or attach a photo or video.';return;}
+  if(!activeChat||!auth.currentUser){status.textContent='Open a conversation before sending a message.';return;}
+  const chatId=activeChat,sender=auth.currentUser,senderName=sender.displayName||'Member';
+  if(file){
+   const isImage=file.type.startsWith('image/'),isVideo=file.type.startsWith('video/');
+   if(!isImage&&!isVideo){el('messageMediaStatus').textContent='Choose a valid photo or video file.';return;}
+   const limit=isImage?5*1024*1024:25*1024*1024;
+   if(file.size>limit){el('messageMediaStatus').textContent=isImage?'Photos must be 5 MB or smaller.':'Videos must be 25 MB or smaller.';return;}
+  }
+  const button=el('sendChatMessage');button.disabled=true;status.textContent=file?'Uploading attachment…':'Sending message…';
+  let uploadedRef=null,messageSent=false;
+  try{
+   let media={};
+   if(file){
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=`chatMedia/${chatId}/${sender.uid}/${Date.now()}_${safeName}`;
+    const fileRef=storageRef(storage,path);
+    await uploadBytes(fileRef,file,{contentType:file.type});
+    uploadedRef=fileRef;
+    media={mediaURL:await getDownloadURL(fileRef),mediaType:file.type};
+   }
+   const message={...media,text,senderUid:sender.uid,senderName,createdAt:serverTimestamp()};
+   await addDoc(collection(db,'chats',chatId,'messages'),message);
+   messageSent=true;
+   el('messageText').value='';input.value='';el('messageMediaStatus').textContent='';
+   try{
+    await setDoc(doc(db,'chats',chatId),{lastMessage:text||(file?`Shared a ${file.type.startsWith('video/')?'video':'photo'}`:''),updatedAt:serverTimestamp()},{merge:true});
+    status.textContent='Message sent.';
+   }catch(err){status.textContent='Message sent, but the conversation preview could not be updated: '+err.message;}
+  }catch(err){
+   let detail=err.message;
+   if(uploadedRef&&!messageSent){try{await deleteObject(uploadedRef);}catch(cleanupError){detail+=' Attachment cleanup failed: '+cleanupError.message;}}
+   status.textContent='Could not send message: '+detail;
+  }finally{button.disabled=false;}
+ };
 
  // Buttons in the HTML (onclick) need these on window
- Object.assign(window,{showAuth,goHome,showProfile,closeProfile,showExplore,closeExplore,filterExplorePosts,showCommunities,closeCommunities});
+ Object.assign(window,{showAuth,goHome,showProfile,closeProfile,showExplore,closeExplore,filterExplorePosts,showCommunities,closeCommunities,showCreatorSetup,closeCreatorSetup});
  render();
 </script>
 </body>
