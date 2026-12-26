@@ -192,7 +192,10 @@ footer{color:#9287a8}
    <h2 id="chatTitle">Conversation</h2>
    <div id="chatMessages" style="max-height:320px;overflow-y:auto;padding:10px;background:#111120;border-radius:10px"></div>
    <textarea id="messageText" placeholder="Write a private message..."></textarea>
-   <button onclick="sendMessage()">Send Message</button>
+   <label class="small" for="messageMedia" style="display:block;margin:10px 0 6px">Attach a photo or video (photos up to 5 MB, videos up to 25 MB)</label>
+   <input id="messageMedia" type="file" accept="image/*,video/*" style="width:100%;margin-bottom:8px">
+   <p id="messageMediaStatus" class="small" role="status" aria-live="polite"></p>
+   <button id="sendChatMessage" onclick="sendMessage()">Send Message</button>
   </div>
  </div>
  <div id="notifications" class="panel hidden">
@@ -377,7 +380,7 @@ footer{color:#9287a8}
 </script>
 <script type="module">
  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
- import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
+ import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
  import { getFirestore, doc, setDoc, getDoc, collection, query, where, getDocs, addDoc, onSnapshot, orderBy, serverTimestamp, updateDoc, deleteDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 const $=id=>document.getElementById(id);
@@ -566,7 +569,7 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
  }
  function openChat(id,name){activeChat=id;el('chatArea').classList.remove('hidden');el('chatTitle').textContent='Chat with '+name;el('chatMessages').innerHTML='<p class="small">Loading messages…</p>';if(chatUnsubscribe)chatUnsubscribe();
   const q=query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc'));
-  chatUnsubscribe=onSnapshot(q,snap=>{el('chatMessages').innerHTML='';snap.forEach(d=>{const m=d.data(),div=document.createElement('div');div.style.cssText='padding:8px;margin:5px 0;background:#25253c;border-radius:8px';const time=m.createdAt?.toDate?.().toLocaleString()||'Sending…';div.innerHTML='<strong>'+escapeHtml(m.senderName||'Member')+'</strong><p>'+escapeHtml(m.text)+'</p><span class="small">'+escapeHtml(time)+'</span>';el('chatMessages').appendChild(div);});el('chatMessages').scrollTop=el('chatMessages').scrollHeight;},err=>el('messageStatus').textContent='Message loading error: '+err.message);
+  chatUnsubscribe=onSnapshot(q,snap=>{el('chatMessages').innerHTML='';snap.forEach(d=>{const m=d.data(),div=document.createElement('div');div.style.cssText='padding:8px;margin:5px 0;background:#25253c;border-radius:8px';const time=m.createdAt?.toDate?.().toLocaleString()||'Sending…';let media='';if(m.mediaURL&&typeof m.mediaURL==='string'&&m.mediaType){try{const url=new URL(m.mediaURL);if(url.protocol==='https:'&&m.mediaType.startsWith('image/'))media=`<img src="${escapeHtml(url.href)}" alt="Photo shared in chat" loading="lazy" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:8px 0">`;else if(url.protocol==='https:'&&m.mediaType.startsWith('video/'))media=`<video src="${escapeHtml(url.href)}" controls playsinline preload="metadata" style="display:block;width:100%;max-height:320px;border-radius:10px;margin:8px 0">Your browser cannot play this video.</video>`;}catch{media='';}}div.innerHTML='<strong>'+escapeHtml(m.senderName||'Member')+'</strong>'+(m.text?'<p>'+escapeHtml(m.text)+'</p>':'')+media+'<span class="small">'+escapeHtml(time)+'</span>';el('chatMessages').appendChild(div);});el('chatMessages').scrollTop=el('chatMessages').scrollHeight;},err=>el('messageStatus').textContent='Message loading error: '+err.message);
  }
 
  // Cloud-backed community feed and notifications (Firestore)
@@ -637,7 +640,43 @@ function render(){let signed=!!currentUser;$('welcome').classList.toggle('hidden
  function updateBell(){el('bellDot').classList.toggle('hidden',!(notices||[]).some(n=>!n.read));}
 
  el('messageText').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();window.sendMessage();}});
- window.sendMessage=async()=>{const text=el('messageText').value.trim();if(!text||!activeChat||!auth.currentUser)return;el('messageText').value='';try{await addDoc(collection(db,'chats',activeChat,'messages'),{text,senderUid:auth.currentUser.uid,senderName:auth.currentUser.displayName||'Member',createdAt:serverTimestamp()});await setDoc(doc(db,'chats',activeChat),{lastMessage:text,updatedAt:serverTimestamp()},{merge:true});}catch(err){el('messageStatus').textContent='Could not send: '+err.message;el('messageText').value=text;}};
+ el('messageMedia').addEventListener('change',event=>{const file=event.target.files[0];el('messageMediaStatus').textContent=file?`Selected ${file.type.startsWith('video/')?'video':'photo'}: ${file.name}`:'';});
+ window.sendMessage=async()=>{
+  const text=el('messageText').value.trim(),input=el('messageMedia'),file=input.files[0],status=el('messageStatus');
+  if(!text&&!file){status.textContent='Write a message or attach a photo or video.';return;}
+  if(!activeChat||!auth.currentUser){status.textContent='Open a conversation before sending a message.';return;}
+  const chatId=activeChat,sender=auth.currentUser,senderName=sender.displayName||'Member';
+  if(file){
+   const isImage=file.type.startsWith('image/'),isVideo=file.type.startsWith('video/');
+   if(!isImage&&!isVideo){el('messageMediaStatus').textContent='Choose a valid photo or video file.';return;}
+   const limit=isImage?5*1024*1024:25*1024*1024;
+   if(file.size>limit){el('messageMediaStatus').textContent=isImage?'Photos must be 5 MB or smaller.':'Videos must be 25 MB or smaller.';return;}
+  }
+  const button=el('sendChatMessage');button.disabled=true;status.textContent=file?'Uploading attachment…':'Sending message…';
+  let uploadedRef=null,messageSent=false;
+  try{
+   let media={};
+   if(file){
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=`chatMedia/${chatId}/${sender.uid}/${Date.now()}_${safeName}`;
+    const fileRef=storageRef(storage,path);
+    await uploadBytes(fileRef,file,{contentType:file.type});
+    uploadedRef=fileRef;
+    media={mediaURL:await getDownloadURL(fileRef),mediaType:file.type};
+   }
+   const message={...media,text,senderUid:sender.uid,senderName,createdAt:serverTimestamp()};
+   await addDoc(collection(db,'chats',chatId,'messages'),message);
+   messageSent=true;
+   el('messageText').value='';input.value='';el('messageMediaStatus').textContent='';
+   try{
+    await setDoc(doc(db,'chats',chatId),{lastMessage:text||(file?`Shared a ${file.type.startsWith('video/')?'video':'photo'}`:''),updatedAt:serverTimestamp()},{merge:true});
+    status.textContent='Message sent.';
+   }catch(err){status.textContent='Message sent, but the conversation preview could not be updated: '+err.message;}
+  }catch(err){
+   let detail=err.message;
+   if(uploadedRef&&!messageSent){try{await deleteObject(uploadedRef);}catch(cleanupError){detail+=' Attachment cleanup failed: '+cleanupError.message;}}
+   status.textContent='Could not send message: '+detail;
+  }finally{button.disabled=false;}
+ };
 
  // Buttons in the HTML (onclick) need these on window
  Object.assign(window,{showAuth,goHome,showProfile,closeProfile,showExplore,closeExplore,filterExplorePosts,showCommunities,closeCommunities});
